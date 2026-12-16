@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Visualizador de Conversas - WhatsApp</title>
+    <!-- Tailwind CSS para estilização responsiva e ágil -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Configurações base e estética Dark Mode oficial do WhatsApp */
+        * {
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: #0b141a;
+            color: #e9edef;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+        }
+
+        /* Padrão sutil de fundo estilo WhatsApp Web / Mobile Dark */
+        .whatsapp-bg {
+            background-color: #0b141a;
+            background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0),
+                              radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0);
+            background-size: 32px 32px;
+            background-position: 0 0, 16px 16px;
+        }
+
+        /* Barra de rolagem discreta */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(134, 150, 160, 0.3);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(134, 150, 160, 0.5);
+        }
+
+        /* Balões de mensagem com pontinha sutil */
+        .bubble-in {
+            background-color: #202c33;
+            border-radius: 0 12px 12px 12px;
+            position: relative;
+        }
+        .bubble-in::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -8px;
+            width: 0;
+            height: 0;
+            border-top: 10px solid #202c33;
+            border-left: 8px solid transparent;
+        }
+
+        .bubble-out {
+            background-color: #005c4b;
+            border-radius: 12px 0 12px 12px;
+            position: relative;
+        }
+        .bubble-out::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            right: -8px;
+            width: 0;
+            height: 0;
+            border-top: 10px solid #005c4b;
+            border-right: 8px solid transparent;
+        }
+
+        /* Destaque da busca em tempo real */
+        mark.search-highlight {
+            background-color: #ffd54f;
+            color: #111b21;
+            padding: 1px 3px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+
+        /* Destaque para a ocorrência atualmente focada */
+        .active-match-bubble {
+            outline: 2px solid #00a884;
+            box-shadow: 0 0 16px rgba(0, 168, 132, 0.45);
+            transition: all 0.25s ease;
+        }
+
+        /* Animação suave de entrada */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.2s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col select-text">
+
+    <!-- CABEÇALHO PRINCIPAL (ESTILO WHATSAPP #202c33) -->
+    <header class="bg-[#202c33] border-b border-[#2a3942] px-3 py-2.5 sm:px-5 flex flex-col gap-2 z-30 shadow-md shrink-0">
+        <!-- Linha Superior: Título, Seletor de Perspectiva e Ações -->
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <!-- Ícone de Avatar / Logo -->
+                <div class="w-10 h-10 rounded-full bg-[#00a884] flex items-center justify-center shrink-0 shadow-inner">
+                    <svg class="w-6 h-6 text-[#111b21]" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <h1 id="chat-title" class="text-base sm:text-lg font-semibold text-[#e9edef] truncate leading-tight">
+                        Leitor de Histórico
+                    </h1>
+                    <p id="chat-subtitle" class="text-xs text-[#8696a0] truncate">
+                        Importe seu arquivo .txt exportado do WhatsApp
+                    </p>
+                </div>
+            </div>
+
+            <!-- Botões de Ação do Cabeçalho -->
+            <div class="flex items-center gap-2">
+                <!-- Botão Lupa (Abre/Fecha barra de busca) -->
+                <button id="toggle-search-btn" onclick="toggleSearchBar()" title="Pesquisar na conversa"
+                    class="hidden p-2.5 rounded-full hover:bg-[#2a3942] text-[#aebac1] hover:text-[#e9edef] transition active:scale-95">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z"/>
+                    </svg>
+                </button>
+
+                <!-- Botão Trocar Arquivo -->
+                <button id="reset-file-btn" onclick="resetApp()" title="Carregar outro arquivo"
+                    class="hidden px-3 py-2 rounded-lg bg-[#2a3942] hover:bg-[#374852] text-xs font-medium text-[#e9edef] transition flex items-center gap-1.5 active:scale-95">
+                    <svg class="w-4 h-4 text-[#00a884]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                    </svg>
+                    <span class="hidden sm:inline">Trocar .txt</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Barra de Perspectiva ("Eu sou:") - Aparece após carregar chat -->
+        <div id="perspective-bar" class="hidden flex items-center justify-between gap-2 pt-1.5 border-t border-[#2a3942]/70 text-xs sm:text-sm">
+            <div class="flex items-center gap-2 flex-1 min-w-0">
+                <label for="sender-select" class="text-[#8696a0] whitespace-nowrap font-medium">Eu sou:</label>
+                <select id="sender-select" onchange="changePerspective(this.value)"
+                    class="bg-[#2a3942] text-[#e9edef] text-xs sm:text-sm rounded-lg px-2.5 py-1.5 border border-[#374852] focus:outline-none focus:border-[#00a884] truncate max-w-[200px] sm:max-w-xs cursor-pointer">
+                </select>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <button onclick="scrollToBottom()" title="Ir para o final da conversa"
+                    class="px-2.5 py-1.5 rounded-lg bg-[#2a3942] hover:bg-[#374852] text-[#aebac1] hover:text-white text-xs font-medium transition flex items-center gap-1">
+                    <span>Final</span>
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- BARRA DE PESQUISA EM TEMPO REAL -->
+        <div id="search-bar" class="hidden flex flex-col gap-2 pt-1.5 border-t border-[#2a3942]/70 animate-fade-in">
+            <div class="flex items-center gap-2">
+                <div class="relative flex-1">
+                    <input type="text" id="search-input" oninput="handleSearchInput()"
+                        placeholder="Pesquisar palavra ou frase..."
+                        class="w-full bg-[#2a3942] text-[#e9edef] placeholder-[#8696a0] text-sm rounded-lg pl-9 pr-8 py-2 focus:outline-none focus:ring-1 focus:ring-[#00a884]">
+                    <svg class="w-4 h-4 text-[#8696a0] absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z"/>
+                    </svg>
+                    <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8696a0] hover:text-white p-1">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Contador e Setas de Navegação -->
+                <div class="flex items-center gap-1 bg-[#2a3942] rounded-lg px-2 py-1 shrink-0">
+                    <span id="search-counter" class="text-xs text-[#8696a0] px-1.5 font-medium min-w-[54px] text-center">0 de 0</span>
+                    <button onclick="navigateMatch(-1)" title="Resultado anterior"
+                        class="p-1.5 rounded hover:bg-[#374852] text-[#aebac1] hover:text-white disabled:opacity-40">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/>
+                        </svg>
+                    </button>
+                    <button onclick="navigateMatch(1)" title="Próximo resultado"
+                        class="p-1.5 rounded hover:bg-[#374852] text-[#aebac1] hover:text-white disabled:opacity-40">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Alternador: Mostrar apenas mensagens encontradas -->
+            <div class="flex items-center justify-between text-xs text-[#8696a0] px-0.5">
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <input type="checkbox" id="filter-only-toggle" onchange="toggleFilterMode()"
+                        class="w-4 h-4 rounded accent-[#00a884] bg-[#2a3942] border-[#374852] cursor-pointer">
+                    <span class="text-[#d1d7db]">Mostrar apenas mensagens encontradas</span>
+                </label>
+                <span id="search-status-hint" class="text-[11px] text-[#00a884]"></span>
+            </div>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL (TELA DE IMPORTAÇÃO OU FEED DO CHAT) -->
+    <main id="main-container" class="flex-1 overflow-y-auto whatsapp-bg relative flex flex-col">
+
+        <!-- TELA INICIAL DE UPLOAD / DRAG-AND-DROP -->
+        <section id="upload-screen" class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 max-w-xl mx-auto w-full">
+            <div id="drop-zone"
+                class="w-full bg-[#202c33]/95 border-2 border-dashed border-[#374852] hover:border-[#00a884] rounded-2xl p-6 sm:p-10 text-center transition-all duration-200 shadow-xl flex flex-col items-center gap-4">
+                
+                <div class="w-16 h-16 rounded-full bg-[#00a884]/15 text-[#00a884] flex items-center justify-center mb-1">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                </div>
+
+                <div>
+                    <h2 class="text-lg sm:text-xl font-bold text-[#e9edef] mb-1.5">
+                        Importar Conversa do WhatsApp
+                    </h2>
+                    <p class="text-xs sm:text-sm text-[#8696a0] leading-relaxed">
+                        Selecione o arquivo <code class="bg-[#111b21] text-[#00a884] px-1.5 py-0.5 rounded">.txt</code> exportado do WhatsApp (Android ou iPhone). Tudo roda 100% no seu navegador, com total privacidade.
+                    </p>
+                </div>
+
+                <!-- Input File Oculto -->
+                <input type="file" id="file-input" accept=".txt,text/plain" class="hidden" onchange="handleFileSelect(event)">
+
+                <!-- Botões Principais -->
+                <div class="flex flex-col sm:flex-row gap-3 w-full mt-2">
+                    <button onclick="document.getElementById('file-input').click()"
+                        class="flex-1 bg-[#00a884] hover:bg-[#029676] text-[#111b21] font-semibold py-3 px-5 rounded-xl transition shadow-md flex items-center justify-center gap-2 text-sm active:scale-98 cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                        </svg>
+                        <span>Escolher arquivo .txt</span>
+                    </button>
+
+                    <button onclick="loadSampleChat()"
+                        class="flex-1 bg-[#2a3942] hover:bg-[#374852] text-[#e9edef] font-medium py-3 px-5 rounded-xl transition border border-[#374852] flex items-center justify-center gap-2 text-sm active:scale-98 cursor-pointer">
+                        <svg class="w-5 h-5 text-[#00a884]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span>Carregar Exemplo</span>
+                    </button>
+                </div>
+
+                <!-- Dica rápida -->
+                <div class="mt-3 pt-4 border-t border-[#2a3942] w-full text-left text-xs text-[#8696a0] space-y-1.5">
+                    <p class="font-semibold text-[#d1d7db]">Como exportar do WhatsApp:</p>
+                    <p>1. Abra a conversa &gt; toque nos <strong>3 pontinhos</strong> (ou nome do contato) &gt; <strong>Mais</strong> &gt; <strong>Exportar conversa</strong>.</p>
+                    <p>2. Escolha <strong>Sem mídia</strong> para gerar o arquivo <code class="text-[#00a884]">.txt</code> leve e rápido.</p>
+                </div>
+            </div>
+
+            <!-- Caixa de Erro Amigável (substitui alert) -->
+            <div id="error-box" class="hidden mt-4 w-full bg-red-950/90 border border-red-700 text-red-200 px-4 py-3 rounded-xl text-xs sm:text-sm flex items-start gap-2.5">
+                <svg class="w-5 h-5 text-red-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span id="error-text">Erro ao ler o arquivo.</span>
+            </div>
+        </section>
+
+        <!-- TELA DO CHAT (BALÕES DE MENSAGEM) -->
+        <section id="chat-screen" class="hidden flex-1 flex flex-col max-w-4xl w-full mx-auto px-3 sm:px-6 py-4">
+            <!-- Botão de Paginação para Histórico Grande -->
+            <div id="load-more-container" class="hidden flex justify-center mb-4">
+                <button id="load-more-btn" onclick="loadOlderMessages()"
+                    class="bg-[#202c33] hover:bg-[#2a3942] text-[#00a884] border border-[#2a3942] text-xs font-semibold px-4 py-2 rounded-full shadow-md transition flex items-center gap-2 active:scale-95">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18"/>
+                    </svg>
+                    <span id="load-more-label">Carregar mensagens anteriores</span>
+                </button>
+            </div>
+
+            <!-- Lista onde as mensagens e datas são inseridas -->
+            <div id="messages-list" class="flex flex-col gap-1.5 pb-6"></div>
+
+            <!-- Estado Vazio na Busca Filtrada -->
+            <div id="empty-search-state" class="hidden text-center py-12 px-4">
+                <p class="text-[#8696a0] text-sm">Nenhuma mensagem encontrada com esse termo.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- BOTÃO FLUTUANTE PARA VOLTAR AO FINAL -->
+    <button id="fab-bottom" onclick="scrollToBottom()" title="Ir para as mensagens mais recentes"
+        class="hidden fixed bottom-5 right-5 z-20 w-11 h-11 rounded-full bg-[#202c33] hover:bg-[#2a3942] border border-[#374852] text-[#aebac1] hover:text-white shadow-lg flex items-center justify-center transition active:scale-90">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+        </svg>
+    </button>
+
+    <script>
+        /**
+         * ESTADO GLOBAL DA APLICAÇÃO
+         * Armazena todas as mensagens parseadas, controle de paginação e busca.
+         */
+        let allMessages = [];          // Lista completa de objetos { id, date, time, sender, text, isSystem }
+        let uniqueSenders = [];        // Lista de participantes detectados
+        let currentUserSender = "";    // Nome do remetente selecionado em "Eu sou:"
+        let renderStartIndex = 0;      // Índice inicial da janela de renderização (para performance)
+        const CHUNK_SIZE = 250;        // Quantidade de mensagens carregadas por lote
+
+        // Estado da busca
+        let searchQuery = "";
+        let filterOnlyMode = false;
+        let matchedMessageIds = [];    // IDs das mensagens que batem com a pesquisa
+        let currentMatchPointer = -1;  // Índice atual dentro de matchedMessageIds
+
+        // Paleta de cores para nomes em grupos (quando houver mais de 2 participantes)
+        const SENDER_COLORS = [
+            "#53bdeb", "#e542a3", "#00a884", "#ffb347",
+            "#a78bfa", "#f87171", "#34d399", "#60a5fa"
+        ];
+        const senderColorMap = {};
+
+        /**
+         * CONFIGURAÇÃO DE DRAG AND DROP NA ÁREA DE UPLOAD
+         */
+        const dropZone = document.getElementById("drop-zone");
+        if (dropZone) {
+            ["dragenter", "dragover"].forEach(evtName => {
+                dropZone.addEventListener(evtName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropZone.classList.add("border-[#00a884]", "bg-[#2a3942]/60");
+                });
+            });
+
+            ["dragleave", "drop"].forEach(evtName => {
+                dropZone.addEventListener(evtName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropZone.classList.remove("border-[#00a884]", "bg-[#2a3942]/60");
+                });
+            });
+
+            dropZone.addEventListener("drop", (e) => {
+                const files = e.dataTransfer.files;
+                if (files && files.length > 0) {
+                    processUploadedFile(files[0]);
+                }
+            });
+        }
+
+        /**
+         * Controle do botão flutuante de rolar para baixo
+         */
+        const mainContainer = document.getElementById("main-container");
+        mainContainer.addEventListener("scroll", () => {
+            const fab = document.getElementById("fab-bottom");
+            if (allMessages.length === 0) {
+                fab.classList.add("hidden");
+                return;
+            }
+            const distanceToBottom = mainContainer.scrollHeight - mainContainer.scrollTop - mainContainer.clientHeight;
+            if (distanceToBottom > 350) {
+                fab.classList.remove("hidden");
+            } else {
+                fab.classList.add("hidden");
+            }
+        });
+
+        /**
+         * Manipulador do input de arquivo
+         */
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                processUploadedFile(file);
+            }
+        }
+
+        /**
+         * Lê o arquivo .txt usando FileReader e aciona o parser
+         */
+        function processUploadedFile(file) {
+            hideError();
+            if (!file.name.toLowerCase().endsWith(".txt") && file.type !== "text/plain") {
+                showError("Por favor, selecione um arquivo de texto (.txt) exportado pelo WhatsApp.");
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const content = e.target.result;
+                    const parsed = parseWhatsAppText(content);
+                    if (parsed.length === 0) {
+                        showError("Não foi possível identificar mensagens nesse arquivo. Verifique se é uma conversa exportada do WhatsApp.");
+                        return;
+                    }
+                    initializeChatViewer(parsed, file.name.replace(/\.txt$/i, ""));
+                } catch (err) {
+                    console.error(err);
+                    showError("Ocorreu um erro ao processar o arquivo. Tente novamente.");
+                }
+            };
+            reader.onerror = function() {
+                showError("Falha ao ler o arquivo selecionado.");
+            };
+            reader.readAsText(file, "UTF-8");
+        }
+
+        /**
+         * PARSER DO HISTÓRICO DO WHATSAPP
+         * Suporta formatos Android e iOS, mensagens de múltiplas linhas e avisos do sistema.
+         * Exemplos suportados:
+         * - Android: "15/03/2026 14:32 - João: E aí mano, beleza?"
+         * - Android com vírgula/AM-PM: "15/03/2026, 14:32 - Maria: Tudo certo!"
+         * - iOS: "[15/03/2026, 14:32:10] João: E aí mano, beleza?"
+         */
+        function parseWhatsAppText(rawText) {
+            // Normaliza quebras de linha e remove caracteres invisíveis (LTR/RTL marks)
+            const cleanText = rawText.replace(/\u200e|\u200f/g, "").replace(/\r\n/g, "\n");
+            const lines = cleanText.split("\n");
+
+            const messages = [];
+            // Regex para Android: DD/MM/AAAA[,] HH:MM[:SS] [AM/PM] - Conteúdo
+            const androidRegex = /^(\d{1,2}\/\d{1,2}\/\d{2,4})[,\s]+(\d{1,2}:\d{2}(?::\d{2})?(?:\s?[APap][Mm])?)\s-\s(.*)$/;
+            // Regex para iOS: [DD/MM/AAAA[,] HH:MM[:SS] [AM/PM]] Conteúdo
+            const iosRegex = /^\[(\d{1,2}\/\d{1,2}\/\d{2,4})[,\s]+(\d{1,2}:\d{2}(?::\d{2})?(?:\s?[APap][Mm])?)\]\s(.*)$/;
+
+            let currentMsg = null;
+
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+                let match = line.match(androidRegex) || line.match(iosRegex);
+
+                if (match) {
+                    // Salva a mensagem anterior antes de iniciar a nova
+                    if (currentMsg) {
+                        messages.push(currentMsg);
+                    }
+
+                    const dateStr = match[1];
+                    // Mantém HH:MM limpo mesmo se vier com segundos
+                    const timeParts = match[2].split(":");
+                    const timeStr = timeParts.length >= 2 ? `${timeParts[0]}:${timeParts[1]}` : match[2];
+                    const payload = match[3];
+
+                    // Separa "Remetente: Mensagem" (se houver ': ')
+                    const colonIndex = payload.indexOf(": ");
+                    if (colonIndex !== -1) {
+                        const sender = payload.substring(0, colonIndex).trim();
+                        const text = payload.substring(colonIndex + 2);
+                        currentMsg = {
+                            id: messages.length,
+                            date: dateStr,
+                            time: timeStr,
+                            sender: sender,
+                            text: text,
+                            isSystem: false
+                        };
+                    } else {
+                        // Mensagem de sistema (ex: "As mensagens são protegidas com criptografia...")
+                        currentMsg = {
+                            id: messages.length,
+                            date: dateStr,
+                            time: timeStr,
+                            sender: "Sistema",
+                            text: payload,
+                            isSystem: true
+                        };
+                    }
+                } else if (currentMsg) {
+                    // Continuação de mensagem com quebra de linha (multilinha)
+                    currentMsg.text += "\n" + line;
+                }
+            }
+
+            if (currentMsg) {
+                messages.push(currentMsg);
+            }
+
+            return messages;
+        }
+
+        /**
+         * INICIALIZA A INTERFACE DO CHAT COM OS DADOS PARSEADOS
+         */
+        function initializeChatViewer(messages, titleName) {
+            allMessages = messages;
+
+            // Detecta remetentes únicos (ignorando avisos do sistema)
+            const senderSet = new Set();
+            allMessages.forEach(m => {
+                if (!m.isSystem && m.sender) {
+                    senderSet.add(m.sender);
+                }
+            });
+            uniqueSenders = Array.from(senderSet);
+
+            // Atribui cores únicas para cada remetente
+            uniqueSenders.forEach((sender, idx) => {
+                senderColorMap[sender] = SENDER_COLORS[idx % SENDER_COLORS.length];
+            });
+
+            // Preenche o dropdown "Eu sou:"
+            const selectEl = document.getElementById("sender-select");
+            selectEl.innerHTML = "";
+            if (uniqueSenders.length === 0) {
+                const opt = document.createElement("option");
+                opt.value = "";
+                opt.textContent = "Nenhum remetente";
+                selectEl.appendChild(opt);
+                currentUserSender = "";
+            } else {
+                uniqueSenders.forEach(sender => {
+                    const opt = document.createElement("option");
+                    opt.value = sender;
+                    opt.textContent = sender;
+                    selectEl.appendChild(opt);
+                });
+                // Seleciona o primeiro remetente por padrão (ou o segundo se houver 2, comum em exportações)
+                currentUserSender = uniqueSenders.length >= 2 ? uniqueSenders[1] : uniqueSenders[0];
+                selectEl.value = currentUserSender;
+            }
+
+            // Atualiza cabeçalho
+            document.getElementById("chat-title").textContent = titleName || "Conversa Exportada";
+            document.getElementById("chat-subtitle").textContent = `${allMessages.length.toLocaleString("pt-BR")} mensagens • ${uniqueSenders.length} participante(s)`;
+
+            // Alterna visibilidade das telas
+            document.getElementById("upload-screen").classList.add("hidden");
+            document.getElementById("chat-screen").classList.remove("hidden");
+            document.getElementById("toggle-search-btn").classList.remove("hidden");
+            document.getElementById("reset-file-btn").classList.remove("hidden");
+            document.getElementById("perspective-bar").classList.remove("hidden");
+
+            // Define janela inicial de renderização (últimas CHUNK_SIZE mensagens para abrir rápido)
+            renderStartIndex = Math.max(0, allMessages.length - CHUNK_SIZE);
+            renderMessages();
+            scrollToBottom();
+        }
+
+        /**
+         * Troca a perspectiva de quem é o usuário ("Eu sou:")
+         */
+        function changePerspective(selectedSender) {
+            currentUserSender = selectedSender;
+            renderMessages();
+        }
+
+        /**
+         * Carrega mais mensagens anteriores (paginação para conversas longas)
+         */
+        function loadOlderMessages() {
+            const previousScrollHeight = mainContainer.scrollHeight;
+            renderStartIndex = Math.max(0, renderStartIndex - CHUNK_SIZE);
+            renderMessages();
+            // Mantém a posição de leitura para não pular a tela
+            const newScrollHeight = mainContainer.scrollHeight;
+            mainContainer.scrollTop = newScrollHeight - previousScrollHeight;
+        }
+
+        /**
+         * RENDERIZA AS MENSAGENS NA TELA COM AGRUPAMENTO POR DATA E DESTAQUE DE BUSCA
+         */
+        function renderMessages() {
+            const listEl = document.getElementById("messages-list");
+            const loadMoreContainer = document.getElementById("load-more-container");
+            const emptySearchState = document.getElementById("empty-search-state");
+
+            listEl.innerHTML = "";
+            emptySearchState.classList.add("hidden");
+
+            // Decide qual fatia de mensagens mostrar
+            let messagesToRender = [];
+            if (filterOnlyMode && searchQuery.trim() !== "") {
+                // Modo filtro: mostra apenas mensagens que contêm o termo
+                const qLower = searchQuery.toLowerCase();
+                messagesToRender = allMessages.filter(m =>
+                    m.text.toLowerCase().includes(qLower) ||
+                    m.sender.toLowerCase().includes(qLower)
+                );
+                loadMoreContainer.classList.add("hidden");
+            } else {
+                // Modo normal com paginação
+                messagesToRender = allMessages.slice(renderStartIndex);
+                if (renderStartIndex > 0) {
+                    loadMoreContainer.classList.remove("hidden");
+                    document.getElementById("load-more-label").textContent =
+                        `Carregar mensagens anteriores (${renderStartIndex.toLocaleString("pt-BR")} ocultas)`;
+                } else {
+                    loadMoreContainer.classList.add("hidden");
+                }
+            }
+
+            if (messagesToRender.length === 0) {
+                emptySearchState.classList.remove("hidden");
+                return;
+            }
+
+            const fragment = document.createDocumentFragment();
+            let lastRenderedDate = "";
+            let lastSender = "";
+
+            const isGroupChat = uniqueSenders.length > 2;
+            const activeTargetId = (currentMatchPointer >= 0 && matchedMessageIds[currentMatchPointer] !== undefined)
+                ? matchedMessageIds[currentMatchPointer]
+                : -1;
+
+            messagesToRender.forEach(msg => {
+                // 1. Badge de Data (sempre que mudar o dia)
+                if (msg.date !== lastRenderedDate) {
+                    const dateBadgeWrap = document.createElement("div");
+                    dateBadgeWrap.className = "flex justify-center my-3 sticky top-2 z-10 pointer-events-none";
+                    dateBadgeWrap.innerHTML = `
+                        <span class="bg-[#182229]/95 text-[#8696a0] text-[11px] font-medium px-3 py-1 rounded-lg shadow border border-[#2a3942]/60 uppercase tracking-wide">
+                            ${escapeHtml(msg.date)}
+                        </span>
+                    `;
+                    fragment.appendChild(dateBadgeWrap);
+                    lastRenderedDate = msg.date;
+                    lastSender = ""; // Reseta agrupamento visual de remetente após troca de dia
+                }
+
+                // 2. Aviso do Sistema
+                if (msg.isSystem) {
+                    const sysWrap = document.createElement("div");
+                    sysWrap.id = `msg-${msg.id}`;
+                    sysWrap.className = "flex justify-center my-1.5 px-4";
+                    sysWrap.innerHTML = `
+                        <div class="bg-[#182229] text-[#ffd279] text-xs text-center px-3.5 py-1.5 rounded-lg max-w-md shadow-sm border border-[#2a3942]/40">
+                            ${formatMessageContent(msg.text, searchQuery)}
+                        </div>
+                    `;
+                    fragment.appendChild(sysWrap);
+                    lastSender = "Sistema";
+                    return;
+                }
+
+                // 3. Balão de Mensagem (Enviada vs Recebida)
+                const isOutgoing = msg.sender === currentUserSender;
+                const isFirstInSequence = msg.sender !== lastSender;
+                lastSender = msg.sender;
+
+                const row = document.createElement("div");
+                row.id = `msg-${msg.id}`;
+                row.className = `flex w-full ${isOutgoing ? "justify-end" : "justify-start"} ${isFirstInSequence ? "mt-1.5" : "mt-0.5"}`;
+
+                const bubble = document.createElement("div");
+                const baseBubbleClass = isOutgoing
+                    ? (isFirstInSequence ? "bubble-out" : "bg-[#005c4b] rounded-xl")
+                    : (isFirstInSequence ? "bubble-in" : "bg-[#202c33] rounded-xl");
+
+                const isHighlightedMatch = (msg.id === activeTargetId);
+                bubble.className = `${baseBubbleClass} max-w-[85%] sm:max-w-[70%] px-3 py-1.5 shadow-sm text-sm leading-relaxed break-words ${isHighlightedMatch ? "active-match-bubble" : ""}`;
+
+                // Nome do remetente (exibe em mensagens recebidas se for grupo ou primeira da sequência)
+                let senderHeaderHtml = "";
+                if (!isOutgoing && (isGroupChat || isFirstInSequence)) {
+                    const color = senderColorMap[msg.sender] || "#53bdeb";
+                    senderHeaderHtml = `<div class="text-xs font-semibold mb-0.5" style="color: ${color}">${escapeHtml(msg.sender)}</div>`;
+                }
+
+                // Conteúdo formatado + horário no canto inferior direito
+                const formattedText = formatMessageContent(msg.text, searchQuery);
+
+                bubble.innerHTML = `
+                    ${senderHeaderHtml}
+                    <div class="text-[#e9edef] whitespace-pre-wrap">${formattedText}<span class="inline-block w-14"></span></div>
+                    <div class="text-[10px] ${isOutgoing ? "text-[#8bc5b8]" : "text-[#8696a0]"} float-right -mt-3.5 ml-2 select-none flex items-center gap-1">
+                        <span>${escapeHtml(msg.time)}</span>
+                        ${isOutgoing ? '<svg class="w-3.5 h-3.5 text-[#53bdeb]" viewBox="0 0 16 15" fill="currentColor"><path d="M15.01 3.316l-.478-.372a.365.365 0 0 0-.51.063L8.666 9.879a.32.32 0 0 1-.484.033l-.358-.325a.319.319 0 0 0-.484.032l-.378.483a.418.418 0 0 0 .036.541l1.32 1.266c.143.14.361.125.484-.033l6.272-8.048a.366.366 0 0 0-.064-.512zm-4.1 0l-.478-.372a.365.365 0 0 0-.51.063L4.566 9.879a.32.32 0 0 1-.484.033L1.891 7.769a.366.366 0 0 0-.515.006l-.423.433a.364.364 0 0 0 .006.514l3.258 3.185c.143.14.361.125.484-.033l6.272-8.048a.365.365 0 0 0-.063-.51z"/></svg>' : ""}
+                    </div>
+                `;
+
+                row.appendChild(bubble);
+                fragment.appendChild(row);
+            });
+
+            listEl.appendChild(fragment);
+        }
+
+        /**
+         * SISTEMA DE PESQUISA EM TEMPO REAL E NAVEGAÇÃO
+         */
+        function toggleSearchBar() {
+            const searchBar = document.getElementById("search-bar");
+            const isHidden = searchBar.classList.contains("hidden");
+            if (isHidden) {
+                searchBar.classList.remove("hidden");
+                document.getElementById("search-input").focus();
+            } else {
+                searchBar.classList.add("hidden");
+                clearSearch();
+            }
+        }
+
+        function handleSearchInput() {
+            const input = document.getElementById("search-input");
+            searchQuery = input.value;
+            const clearBtn = document.getElementById("clear-search-btn");
+
+            if (searchQuery.trim().length > 0) {
+                clearBtn.classList.remove("hidden");
+            } else {
+                clearBtn.classList.add("hidden");
+            }
+
+            computeSearchMatches();
+        }
+
+        function clearSearch() {
+            document.getElementById("search-input").value = "";
+            searchQuery = "";
+            matchedMessageIds = [];
+            currentMatchPointer = -1;
+            document.getElementById("clear-search-btn").classList.add("hidden");
+            document.getElementById("search-counter").textContent = "0 de 0";
+            document.getElementById("search-status-hint").textContent = "";
+            renderMessages();
+        }
+
+        function toggleFilterMode() {
+            filterOnlyMode = document.getElementById("filter-only-toggle").checked;
+            renderMessages();
+            if (!filterOnlyMode && currentMatchPointer >= 0) {
+                jumpToCurrentMatch();
+            }
+        }
+
+        function computeSearchMatches() {
+            const q = searchQuery.trim().toLowerCase();
+            matchedMessageIds = [];
+            currentMatchPointer = -1;
+
+            if (q === "") {
+                document.getElementById("search-counter").textContent = "0 de 0";
+                document.getElementById("search-status-hint").textContent = "";
+                renderMessages();
+                return;
+            }
+
+            // Encontra todas as mensagens que contêm o termo
+            for (let i = 0; i < allMessages.length; i++) {
+                if (allMessages[i].text.toLowerCase().includes(q)) {
+                    matchedMessageIds.push(allMessages[i].id);
+                }
+            }
+
+            if (matchedMessageIds.length > 0) {
+                // Começa pela ocorrência mais recente (de baixo para cima, igual ao WhatsApp)
+                currentMatchPointer = matchedMessageIds.length - 1;
+                updateSearchCounterUI();
+                jumpToCurrentMatch();
+            } else {
+                document.getElementById("search-counter").textContent = "0 de 0";
+                document.getElementById("search-status-hint").textContent = "Nenhum resultado";
+                renderMessages();
+            }
+        }
+
+        function navigateMatch(direction) {
+            if (matchedMessageIds.length === 0) return;
+
+            currentMatchPointer += direction;
+            if (currentMatchPointer < 0) {
+                currentMatchPointer = matchedMessageIds.length - 1;
+            } else if (currentMatchPointer >= matchedMessageIds.length) {
+                currentMatchPointer = 0;
+            }
+
+            updateSearchCounterUI();
+            jumpToCurrentMatch();
+        }
+
+        function updateSearchCounterUI() {
+            const total = matchedMessageIds.length;
+            const current = total > 0 ? currentMatchPointer + 1 : 0;
+            document.getElementById("search-counter").textContent = `${current} de ${total}`;
+            document.getElementById("search-status-hint").textContent = total > 0 ? "Use as setas para navegar" : "";
+        }
+
+        function jumpToCurrentMatch() {
+            if (currentMatchPointer < 0 || matchedMessageIds.length === 0) return;
+
+            const targetMsgId = matchedMessageIds[currentMatchPointer];
+
+            // Se a mensagem alvo estiver fora da janela paginada atual, expande a janela automaticamente
+            if (!filterOnlyMode && targetMsgId < renderStartIndex) {
+                renderStartIndex = Math.max(0, targetMsgId - 40);
+            }
+
+            renderMessages();
+
+            // Rola suavemente até o balão destacado
+            requestAnimationFrame(() => {
+                const targetEl = document.getElementById(`msg-${targetMsgId}`);
+                if (targetEl) {
+                    targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+                }
+            });
+        }
+
+        /**
+         * UTILITÁRIOS DE FORMATAÇÃO E SEGURANÇA (XSS-SAFE)
+         */
+        function escapeHtml(str) {
+            if (!str) return "";
+            return str
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function formatMessageContent(rawText, query) {
+            let safe = escapeHtml(rawText);
+
+            // Detecta placeholders comuns de mídia omitida pelo WhatsApp e deixa elegante
+            safe = safe.replace(
+                /(&lt;Mídia oculta&gt;|<Mídia oculta>|imagem ocultada|vídeo omitido|áudio ocultado|figurinha omitida)/gi,
+                '<span class="italic text-[#8696a0] inline-flex items-center gap-1">📎 $1</span>'
+            );
+
+            // Destaca o termo buscado se houver pesquisa ativa
+            const trimmedQuery = query ? query.trim() : "";
+            if (trimmedQuery.length > 0) {
+                const escapedQuery = escapeHtml(trimmedQuery).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                const regex = new RegExp(`(${escapedQuery})`, "gi");
+                safe = safe.replace(regex, '<mark class="search-highlight">$1</mark>');
+            }
+
+            return safe;
+        }
+
+        function scrollToBottom() {
+            requestAnimationFrame(() => {
+                mainContainer.scrollTop = mainContainer.scrollHeight;
+            });
+        }
+
+        function showError(msg) {
+            const box = document.getElementById("error-box");
+            document.getElementById("error-text").textContent = msg;
+            box.classList.remove("hidden");
+        }
+
+        function hideError() {
+            document.getElementById("error-box").classList.add("hidden");
+        }
+
+        function resetApp() {
+            allMessages = [];
+            uniqueSenders = [];
+            currentUserSender = "";
+            clearSearch();
+
+            document.getElementById("search-bar").classList.add("hidden");
+            document.getElementById("chat-screen").classList.add("hidden");
+            document.getElementById("toggle-search-btn").classList.add("hidden");
+            document.getElementById("reset-file-btn").classList.add("hidden");
+            document.getElementById("perspective-bar").classList.add("hidden");
+            document.getElementById("fab-bottom").classList.add("hidden");
+            document.getElementById("upload-screen").classList.remove("hidden");
+
+            document.getElementById("chat-title").textContent = "Leitor de Histórico";
+            document.getElementById("chat-subtitle").textContent = "Importe seu arquivo .txt exportado do WhatsApp";
+            document.getElementById("file-input").value = "";
+        }
+
+        /**
+         * DADOS DE EXEMPLO EM PORTUGUÊS PARA TESTE IMEDIATO
+         */
+        function loadSampleChat() {
+            const sampleTxt = `14/03/2026 09:12 - As mensagens e as chamadas são protegidas com a criptografia de ponta a ponta e ficam somente entre você e os participantes desta conversa.
+14/03/2026 09:15 - Mariana: Bom dia! Tu conseguiu exportar aquela conversa antiga do grupo?
+14/03/2026 09:17 - Lucas: Bom diaa! Consegui sim, deu um arquivo .txt gigante desde março
+14/03/2026 09:18 - Lucas: Tô montando um site no GitHub Pages pra abrir tudo igualzinho ao WhatsApp e pesquisar as mensagens fácil
+14/03/2026 09:20 - Mariana: Sério?? Vai ficar massa demais! Dá pra pesquisar palavra por palavra?
+14/03/2026 09:21 - Lucas: Sim! Você digita na lupa lá em cima e ele já destaca em amarelo e pula direto pra mensagem
+15/03/2026 18:40 - Mariana: E aí, já subiu o código no GitHub?
+15/03/2026 18:42 - Lucas: Acabei de subir! Testa aí clicando na lupa e pesquisando a palavra "GitHub" ou "massa" pra ver funcionando 👀
+15/03/2026 18:43 - Mariana: <Mídia oculta>
+15/03/2026 18:44 - Mariana: Ficou perfeito no celular!! Muito rápido mesmo.`;
+
+            const parsed = parseWhatsAppText(sampleTxt);
+            initializeChatViewer(parsed, "Conversa de Exemplo (Mariana)");
+        }
+    </script>
+</body>
+</html>
